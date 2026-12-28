@@ -198,7 +198,11 @@ describe('createDeviceBinding', () => {
       message: expect.stringContaining(
         'DeviceBound.createDeviceBinding() failed.'
       ),
-      cause,
+      cause: {
+        name: 'BytecodecError',
+        code: 'UNKNOWN_ERROR',
+        cause,
+      },
     })
     expect(create).not.toHaveBeenCalled()
   })
