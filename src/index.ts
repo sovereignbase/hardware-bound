@@ -1,4 +1,6 @@
-import { Bytes } from '@sovereignbase/bytecodec'
+import { bytesFromBase64UrlString } from '@sovereignbase/bytecodec/base64'
+import { bytesFromUTF8String } from '@sovereignbase/bytecodec/utf8'
+import { concatBytes, generateBytes } from '@sovereignbase/bytecodec/util'
 import { unknownError } from './errors/unkown.js'
 
 /**
@@ -19,13 +21,12 @@ const mediation: CredentialRequestOptions['mediation'] = 'required'
 const userVerification: AuthenticatorSelectionCriteria['userVerification'] =
   'required'
 
-const first: BufferSource = Bytes.utf8.decode(
+const first: BufferSource = bytesFromUTF8String(
   'INFO:ENTROPY_FROM_FIRST_PRF_RESULT'
-) as BufferSource
-
-const second: BufferSource = Bytes.utf8.decode(
+)
+const second: BufferSource = bytesFromUTF8String(
   'INFO:ENTROPY_FROM_SECOND_PRF_RESULT'
-) as BufferSource
+)
 
 /**
  * Creates a device binding for the current origin.
@@ -45,11 +46,11 @@ export async function createDeviceBinding(
     const publicKey: PublicKeyCredentialCreationOptions = {
       rp: { id: window.location.hostname, name: window.location.host },
       user: {
-        id: crypto.getRandomValues(new Uint8Array(32)),
+        id: generateBytes(32),
         name: credentialName,
         displayName: credentialName,
       },
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      challenge: generateBytes(32),
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },
         { type: 'public-key', alg: -257 },
@@ -125,7 +126,7 @@ export async function createDeviceBinding(
  * if the binding cannot be accessed.
  */
 export async function accessDeviceBinding(
-  credentialId?: string,
+  credentialId?: Base64URLString,
   signal?: AbortSignal
 ): Promise<false | [credentialId: string, entropy: Uint8Array]> {
   try {
@@ -134,12 +135,12 @@ export async function accessDeviceBinding(
       credential = (await navigator.credentials.get({
         publicKey: {
           rpId: window.location.hostname,
-          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          challenge: generateBytes(32),
           allowCredentials:
             typeof credentialId === 'string'
               ? [
                   {
-                    id: Bytes.base64url.decode(credentialId) as BufferSource,
+                    id: bytesFromBase64UrlString(credentialId),
                     type: 'public-key',
                   },
                 ]
@@ -170,7 +171,7 @@ export async function accessDeviceBinding(
       if (prf?.results) {
         const { first, second } = prf.results
         if (first && second) {
-          return [credential.id, Bytes.concat([rawId, first, second])]
+          return [credential.id, concatBytes([rawId, first, second])]
         }
       }
     }
